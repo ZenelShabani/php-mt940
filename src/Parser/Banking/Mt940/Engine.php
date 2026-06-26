@@ -21,6 +21,7 @@ abstract class Engine
     protected static $registeredEngines = [
         100 => Engine\Abn::class,
         200 => Engine\Ing::class,
+        250 => Engine\Mpos::class,
         300 => Engine\Rabo::class,
         400 => Engine\Spk::class,
         500 => Engine\Triodos::class,
