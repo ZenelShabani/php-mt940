@@ -82,4 +82,13 @@ class ParseTest extends \PHPUnit_Framework_TestCase
         $this->assertSame('NL00RABO0000000000', $credit->getAccount());
         $this->assertSame('Company A', $credit->getAccountName());
     }
+
+    public function testParsesDescriptionFromRemiSubfield()
+    {
+        $statements = $this->engine->parse();
+        $transactions = $statements[0]->getTransactions();
+
+        $this->assertSame('Fee for payment request, -0.30 EUR/ *', $transactions[1]->getDescription());
+        $this->assertSame('Received payments , 187.28 EUR/ *', $transactions[2]->getDescription());
+    }
 }

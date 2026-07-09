@@ -2,11 +2,13 @@
 
 namespace Kingsquare\Parser\Banking\Mt940\Engine;
 
+use Kingsquare\Parser\Banking\Mt940\Engine;
+
 /**
  * @author  onFact (https://www.onfact.be)
  * @license http://opensource.org/licenses/MIT MIT
  */
-class Mpos extends Rabo
+class Mpos extends Engine
 {
     /**
      * returns the name of the bank.
@@ -21,7 +23,7 @@ class Mpos extends Rabo
     /**
      * Overloaded: myPOS wraps the :86: subfield across multiple lines, splitting
      * SWIFT tags such as /NAME/ over a line break. Join those continuation lines
-     * back together before the Rabo structured parsing runs.
+     * back together before parsing runs.
      *
      * @inheritdoc
      */
@@ -31,19 +33,56 @@ class Mpos extends Rabo
     }
 
     /**
-     * Overloaded: myPOS stores the actual booking date per transaction in the
-     * :61: line, not in the statement :60F: line.
+     * Overloaded: myPOS stores the counterparty account on a bare line between the
+     * :61: and :86: lines.
      *
      * @inheritdoc
      */
-    protected function parseTransactionEntryTimestamp()
+    protected function parseTransactionAccount()
     {
         $results = [];
-        if (preg_match('/^:61:(\d{6})/', $this->getCurrentTransactionData(), $results) && !empty($results[1])) {
-            return $this->sanitizeTimestamp($results[1]);
+        if (preg_match('/^:61:.*\n(?!:)(.+)/m', $this->getCurrentTransactionData(), $results)
+            && !empty($results[1])
+        ) {
+            return $this->sanitizeAccount($results[1]);
         }
 
-        return parent::parseTransactionEntryTimestamp();
+        return '';
+    }
+
+    /**
+     * Overloaded: myPOS stores the counterparty name in the /NAME/ subfield of :86:.
+     *
+     * @inheritdoc
+     */
+    protected function parseTransactionAccountName()
+    {
+        $results = [];
+        if (preg_match('#/NAME/(.+?)/REMI/#s', $this->getCurrentTransactionData(), $results)) {
+            $accountName = trim($results[1]);
+            if (!empty($accountName)) {
+                return $this->sanitizeAccountName($accountName);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Overloaded: myPOS encapsulates the description with /REMI/, terminated by /ISDT/.
+     *
+     * @inheritdoc
+     */
+    protected function sanitizeDescription($string)
+    {
+        $description = parent::sanitizeDescription($string);
+        if (strpos($description, '/REMI/') !== false
+            && preg_match('#/REMI/(.*?)(?:/ISDT/|$)#s', $description, $results) && !empty($results[1])
+        ) {
+            return $results[1];
+        }
+
+        return $description;
     }
 
     /**
